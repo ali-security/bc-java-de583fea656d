@@ -7,6 +7,7 @@ import java.io.ObjectOutputStream;
 import java.math.BigInteger;
 import java.security.AlgorithmParameterGenerator;
 import java.security.AlgorithmParameters;
+import java.security.InvalidKeyException;
 import java.security.Key;
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -814,6 +815,38 @@ public class DHTest
         }
     }
 
+    private void testInvalidPublicKey()
+        throws Exception
+    {
+        KeyPairGenerator keyGen = KeyPairGenerator.getInstance("DH", "BC");
+
+        keyGen.initialize(new DHParameterSpec(p512, g512));
+
+        KeyPair kp = keyGen.generateKeyPair();
+
+        KeyFactory kFact = KeyFactory.getInstance("DH", "BC");
+
+        BigInteger one = BigInteger.valueOf(1);
+        BigInteger[] badYs = new BigInteger[]{ BigInteger.valueOf(0), one, p512.subtract(one), p512 };
+
+        for (int i = 0; i != badYs.length; i++)
+        {
+            KeyAgreement keyAgreement = KeyAgreement.getInstance("DH", "BC");
+
+            keyAgreement.init(kp.getPrivate());
+
+            try
+            {
+                keyAgreement.doPhase(kFact.generatePublic(new DHPublicKeySpec(badYs[i], p512, g512)), true);
+                fail("invalid DH public key " + badYs[i] + " accepted");
+            }
+            catch (InvalidKeyException e)
+            {
+                // expected
+            }
+        }
+    }
+
     private void testEnc()
         throws Exception
     {
@@ -977,6 +1010,7 @@ public class DHTest
         testDESAndDESede(g768, p768);
         testInitialise();
         testSmallSecret();
+        testInvalidPublicKey();
         testConfig();
     }
 

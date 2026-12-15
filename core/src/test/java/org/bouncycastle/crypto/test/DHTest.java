@@ -407,6 +407,67 @@ public class DHTest
         }
     }
 
+    private void testInvalidPublicKey()
+    {
+        BigInteger one = BigInteger.valueOf(1);
+        BigInteger two = BigInteger.valueOf(2);
+
+        DHBasicKeyPairGenerator kpGen = getDHBasicKeyPairGenerator(g512, p512, 0);
+        DHPrivateKeyParameters priv = (DHPrivateKeyParameters)kpGen.generateKeyPair().getPrivate();
+        DHParameters dhParams = priv.getParameters();
+
+        BigInteger[] badYs = new BigInteger[]{ BigInteger.valueOf(0), one, p512.subtract(one), p512 };
+        for (int i = 0; i != badYs.length; i++)
+        {
+            try
+            {
+                new DHPublicKeyParameters(badYs[i], dhParams);
+                fail("invalid DH public key " + badYs[i] + " accepted");
+            }
+            catch (IllegalArgumentException e)
+            {
+                // expected
+            }
+        }
+
+        try
+        {
+            new DHPublicKeyParameters(null, dhParams);
+            fail("null DH public key accepted");
+        }
+        catch (NullPointerException e)
+        {
+            // expected
+        }
+
+        DHParameters group14 = DHStandardGroups.rfc3526_2048;
+        DHParameters groupParams = new DHParameters(group14.getP(), group14.getG(), group14.getP().subtract(one).shiftRight(1));
+
+        try
+        {
+            new DHPublicKeyParameters(groupParams.getP().subtract(two), groupParams);
+            fail("DH public key outside of group accepted");
+        }
+        catch (IllegalArgumentException e)
+        {
+            // expected
+        }
+
+        DHBasicAgreement agreement = new DHBasicAgreement();
+
+        agreement.init(priv);
+
+        try
+        {
+            agreement.calculateAgreement(new DHWeakPubKey(one, dhParams));
+            fail("DHBasicAgreement accepted shared key of 1");
+        }
+        catch (IllegalStateException e)
+        {
+            // expected
+        }
+    }
+
     public void performTest()
     {
         testDHBasic(512, 0, g512, p512);
@@ -424,6 +485,8 @@ public class DHTest
         testBounds();
 
         testMaliciousMessage();
+
+        testInvalidPublicKey();
 
         //
         // generation test.
